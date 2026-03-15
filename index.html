@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geo-News | Portal de Actualidad Geológica</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/vue-router@4/dist/vue-router.global.js"></script>
+    <script src="https://unpkg.com/vuex@4/dist/vuex.global.js"></script>
+    <style>
+        :root { --primary: #1a5d4d; --accent: #2ecc71; --text: #2c3e50; --light: #f8f9fa; }
+        body { background: #ffffff; color: var(--text); font-family: 'Georgia', serif; margin: 0; line-height: 1.6; }
+        #app { max-width: 1100px; margin: auto; padding: 0 20px; }
+        
+        /* Navegación Editorial */
+        nav { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; border-bottom: 3px double #ddd; margin-bottom: 30px; font-family: 'Arial', sans-serif; }
+        nav a { color: var(--text); text-decoration: none; font-size: 0.9rem; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; }
+        nav a.router-link-active { color: var(--primary); border-bottom: 2px solid var(--primary); }
+
+        /* Header / Hero */
+        header { text-align: center; padding: 40px 0; border-bottom: 1px solid #eee; margin-bottom: 40px; }
+        header h1 { font-size: 3.5rem; margin: 0; font-weight: 900; color: #111; border-bottom: 1px solid #111; display: inline-block; padding-bottom: 10px; }
+        header p { font-style: italic; color: #777; margin-top: 10px; }
+
+        /* Layout Principal */
+        .main-layout { display: grid; grid-template-columns: 2fr 1fr; gap: 50px; }
+        @media (max-width: 850px) { .main-layout { grid-template-columns: 1fr; } }
+
+        /* Tarjetas de Noticias */
+        .card-news { border-bottom: 1px solid #eee; padding-bottom: 30px; margin-bottom: 30px; cursor: pointer; transition: opacity 0.3s; }
+        .card-news:hover { opacity: 0.7; }
+        .card-news small { color: var(--primary); font-family: 'Arial'; font-weight: bold; text-transform: uppercase; font-size: 0.75rem; }
+        .card-news h2 { font-size: 1.8rem; margin: 10px 0; color: #111; }
+        
+        /* Sidebar de Recientes */
+        .sidebar { background: var(--light); padding: 25px; border-top: 4px solid var(--primary); height: fit-content; position: sticky; top: 20px; }
+        .sidebar h3 { font-family: 'Arial'; font-size: 0.9rem; text-transform: uppercase; margin-top: 0; border-bottom: 1px solid #ccc; padding-bottom: 10px; }
+        .sidebar-item { display: block; padding: 10px 0; border-bottom: 1px solid #eee; color: var(--text); text-decoration: none; font-size: 0.9rem; }
+
+        /* Vista de Detalle y Comentarios */
+        .noticia-completa h1 { font-size: 2.8rem; line-height: 1.1; margin-bottom: 20px; }
+        .meta { font-family: 'Arial'; font-size: 0.8rem; color: #999; margin-bottom: 30px; }
+        .cuerpo-texto { font-size: 1.2rem; color: #333; text-align: justify; }
+
+        .comentarios-seccion { margin-top: 60px; border-top: 1px solid #333; padding-top: 30px; }
+        .coment-box { background: #fdfdfd; border: 1px solid #eee; padding: 15px; margin-bottom: 15px; border-radius: 4px; font-family: 'Arial', sans-serif; font-size: 0.9rem; }
+        
+        textarea { width: 100%; border: 1px solid #ddd; padding: 15px; font-family: 'Arial'; margin-top: 20px; border-radius: 4px; box-sizing: border-box; }
+        .btn { background: var(--primary); color: white; border: none; padding: 12px 25px; cursor: pointer; font-family: 'Arial'; font-weight: bold; margin-top: 15px; text-transform: uppercase; }
+        .btn:hover { background: #124438; }
+        
+        footer { border-top: 1px solid #eee; padding: 40px 0; text-align: center; color: #999; font-size: 0.8rem; font-family: 'Arial'; margin-top: 60px; }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <nav>
+        <router-link to="/">Portada</router-link>
+        <div style="display:flex; align-items:center;">
+            <router-link v-if="!user" to="/login">Iniciar Sesión</router-link>
+            <div v-else style="display:flex; align-items:center;">
+                <span style="font-size: 0.8rem; margin-right: 15px;">Bienvenido, <strong>{{ user.nombre }}</strong></span>
+                <a @click="logout" style="color: #c0392b; cursor:pointer; font-size: 0.7rem;">[ Salir ]</a>
+            </div>
+        </div>
+    </nav>
+
+    <router-view></router-view>
+
+    <footer>
+        &copy; 2026 GEO-NEWS DIGITAL - Portafolio Módulo 8 - Proyecto Final Blog de Noticias
+    </footer>
+</div>
+
+<script>
+const { createApp } = Vue;
+const { createRouter, createWebHashHistory } = VueRouter;
+const { createStore } = Vuex;
+
+// BASE DE DATOS (Noticias completas para el blog [cite: 14, 15])
+const DB_NOTICIAS = [
+    { 
+        id: 1, 
+        titulo: "Hallazgo de anomalías metálicas redefine la historia del núcleo terrestre", 
+        cat: "Geociencias", 
+        fecha: "6 de Marzo, 2026", 
+        texto: "Un grupo de investigación liderado por sismólogos chilenos ha publicado un estudio revelador. Utilizando ondas de choque de grandes sismos, han mapeado una estructura metálica desconocida en el núcleo interno. Este descubrimiento sugiere que la Tierra experimentó un enfriamiento mucho más violento de lo que se creía, alterando la rotación del campo magnético planetario." 
+    },
+    { 
+        id: 2, 
+        titulo: "La nueva era del Litio: Tecnología de extracción directa se toma el norte", 
+        cat: "Minería", 
+        fecha: "1 de Marzo, 2026", 
+        texto: "La implementación de sistemas DLE (Direct Lithium Extraction) en los salares de la Región de Antofagasta marca un hito. Esta tecnología permite prescindir de las piscinas de evaporación gigantescas, reduciendo el impacto ambiental y garantizando el suministro de materia prima para la industria global de baterías sin agotar los acuíferos locales." 
+    }
+];
+
+// STORE (Gestión de estado global para Login, Recientes y Comentarios [cite: 16, 19])
+const store = createStore({
+    state() {
+        return {
+            user: JSON.parse(localStorage.getItem('geo_u')) || null,
+            recientes: JSON.parse(localStorage.getItem('geo_r')) || [],
+            comentarios: JSON.parse(localStorage.getItem('geo_c')) || {}
+        }
+    },
+    mutations: {
+        LOGIN(state, name) { 
+            state.user = { nombre: name }; 
+            localStorage.setItem('geo_u', JSON.stringify(state.user)); 
+        },
+        LOGOUT(state) { 
+            state.user = null; 
+            localStorage.removeItem('geo_u'); 
+        },
+        // Mantiene la sección de últimas noticias revisadas 
+        ADD_REC(state, news) {
+            if(!state.recientes.find(n => n.id === news.id)) {
+                state.recientes.unshift(news);
+                if(state.recientes.length > 3) state.recientes.pop();
+                localStorage.setItem('geo_r', JSON.stringify(state.recientes));
+            }
+        },
+        // Posteo de comentarios 
+        ADD_COMENT(state, { id, texto, autor }) {
+            if(!state.comentarios[id]) state.comentarios[id] = [];
+            state.comentarios[id].push({ autor, texto, fecha: new Date().toLocaleDateString() });
+            localStorage.setItem('geo_c', JSON.stringify(state.comentarios));
+        }
+    }
+});
+
+// COMPONENTE: INICIO (Portada con noticias ordenadas [cite: 22])
+const Inicio = {
+    computed: {
+        noticias() { return DB_NOTICIAS.sort((a,b) => new Date(b.fecha) - new Date(a.fecha)) },
+        recientes() { return this.$store.state.recientes }
+    },
+    template: `
+        <div>
+            <header>
+                <h1>GEO-NEWS</h1>
+                <p>Información geológica y minera para el siglo XXI</p>
+            </header>
+            <div class="main-layout">
+                <section>
+                    <div v-for="n in noticias" :key="n.id" class="card-news" @click="$router.push('/noticia/'+n.id)">
+                        <small>{{ n.cat }}</small>
+                        <h2>{{ n.titulo }}</h2>
+                        <div class="meta">Publicado el {{ n.fecha }}</div>
+                    </div>
+                </section>
+                <aside class="sidebar">
+                    <h3>Lo más reciente</h3>
+                    <router-link v-for="r in recientes" :key="r.id" :to="'/noticia/'+r.id" class="sidebar-item">
+                        {{ r.titulo }}
+                    </router-link>
+                    <p v-if="recientes.length == 0" style="color:#bbb; font-size:0.8rem; margin-top:20px;">No has leído noticias recientemente.</p>
+                </aside>
+            </div>
+        </div>
+    `
+};
+
+// COMPONENTE: DETALLE (Navegación al detalle )
+const Detalle = {
+    data() { return { texto: "" } },
+    computed: {
+        n() { return DB_NOTICIAS.find(not => not.id == this.$route.params.id) },
+        comentarios() { return this.$store.state.comentarios[this.$route.params.id] || [] },
+        user() { return this.$store.state.user }
+    },
+    methods: {
+        publicar() {
+            if(this.texto.trim()) {
+                this.$store.commit('ADD_COMENT', { id: this.n.id, texto: this.texto, autor: this.user.nombre });
+                this.texto = "";
+            }
+        }
+    },
+    mounted() { if(this.n) this.$store.commit('ADD_REC', this.n); },
+    template: `
+        <div v-if="n" class="noticia-completa">
+            <small style="color:var(--primary); font-weight:bold; font-family:Arial;">{{ n.cat.toUpperCase() }}</small>
+            <h1>{{ n.titulo }}</h1>
+            <div class="meta">Redacción Geo-News | {{ n.fecha }}</div>
+            <div class="cuerpo-texto">{{ n.texto }}</div>
+
+            <section class="comentarios-seccion">
+                <h3>Discusión y Opiniones</h3>
+                <div v-for="c in comentarios" class="coment-box">
+                    <strong>{{ c.autor }}</strong> <span style="color:#aaa; font-size:0.7rem;">- {{ c.fecha }}</span>
+                    <p style="margin: 5px 0 0 0;">{{ c.texto }}</p>
+                </div>
+                
+                <div v-if="user" style="margin-top:40px;">
+                    <h5 style="font-family:Arial; margin-bottom:10px;">Escribir un comentario</h5>
+                    <textarea v-model="texto" rows="4" placeholder="¿Cuál es tu opinión sobre este artículo?"></textarea>
+                    <button @click="publicar" class="btn">Publicar comentario</button>
+                </div>
+                <div v-else class="coment-box" style="text-align:center; padding: 30px; margin-top:30px; background:#f9f9f9;">
+                    Para participar en la sección de comentarios, por favor <router-link to="/login">inicie sesión</router-link>.
+                </div>
+            </section>
+        </div>
+    `
+};
+
+const Login = {
+    data() { return { nombre: "" } },
+    template: `
+        <div style="max-width:350px; margin: 80px auto; padding: 40px; border: 1px solid #eee; background:#fdfdfd; text-align:center;">
+            <h2 style="font-family:Arial; text-transform:uppercase; font-size:1.2rem; letter-spacing:2px;">Acceso de Usuario</h2>
+            <p style="color:#888; font-size:0.8rem;">Ingrese su nombre para interactuar con el blog</p>
+            <input v-model="nombre" style="width:100%; padding:12px; border:1px solid #ddd; border-radius:4px; box-sizing:border-box; margin-bottom:20px;" placeholder="Su nombre">
+            <button @click="entrar" class="btn" style="width:100%">Entrar al sistema</button>
+        </div>
+    `,
+    methods: { entrar() { if(this.nombre) { this.$store.commit('LOGIN', this.nombre); this.$router.push('/'); } } }
+};
+
+// CONFIGURACIÓN DE RUTAS
+const router = createRouter({
+    history: createWebHashHistory(),
+    routes: [
+        { path: '/', component: Inicio },
+        { path: '/noticia/:id', component: Detalle },
+        { path: '/login', component: Login }
+    ]
+});
+
+const app = createApp({
+    computed: { user() { return this.$store.state.user } },
+    methods: { logout() { this.$store.commit('LOGOUT'); this.$router.push('/'); } }
+});
+
+app.use(store).use(router).mount('#app');
+</script>
+</body>
+</html>
